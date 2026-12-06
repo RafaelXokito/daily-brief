@@ -774,6 +774,21 @@ topics:
 Its stories, urgent ones included, then appear only in its own chapter, and its highlights are not used for the front page.
 The World & hot topics section is always on the front page.
 
+Other local tools can add a ready-made page of their own with `paper.extra_chapters`.
+Each one is printed as its own chapter, with its own entry in the contents, just before the colophon:
+
+```yaml
+paper:
+  extra_chapters:
+    - title: My Portfolio
+      file: ~/Projects/market-analyst/out/latest/section.xhtml
+      max_age_days: 3   # optional, this is the default
+```
+
+The file is an XHTML document (or just a body fragment); the paper keeps its `<body>`, the `<style>` elements of its `<head>` and any inline SVG.
+It costs no tokens and never fails a run: a file that is missing, older than `max_age_days` by modification time, over 2 MiB or not well-formed XML is left out, and the log says why (`skipping extra chapter "My Portfolio": ...`).
+On the author's desktop the My Portfolio section comes from `~/Projects/market-analyst` (its README and AGENTS.md say how it is built); that project's timer writes the file at 18:45 on weekdays and 04:30 on Sundays, before the 05:45 paper.
+
 ### Creating the Dropbox app
 
 The Kobo downloads from the `Apps/Rakuten Kobo` folder in Dropbox, which belongs to Kobo's own Dropbox app.

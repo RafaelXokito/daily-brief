@@ -55,6 +55,10 @@ func TestPaperValidate(t *testing.T) {
 		{"archive days", Paper{Dropbox: PaperDropbox{ArchiveDays: 30}}, true},
 		{"negative archive days", Paper{Dropbox: PaperDropbox{ArchiveDays: -1}}, false},
 		{"non-ascii title", Paper{Title: "Le Brief Quotidien · été"}, true},
+		{"extra chapter", Paper{ExtraChapters: []ExtraChapter{{Title: "My Portfolio", File: "~/x.xhtml"}}}, true},
+		{"extra chapter without title", Paper{ExtraChapters: []ExtraChapter{{File: "~/x.xhtml"}}}, false},
+		{"extra chapter without file", Paper{ExtraChapters: []ExtraChapter{{Title: "X"}}}, false},
+		{"extra chapter negative age", Paper{ExtraChapters: []ExtraChapter{{Title: "X", File: "x", MaxAgeDays: -1}}}, false},
 	} {
 		cfg := Default()
 		cfg.Paper = tc.p
@@ -100,7 +104,7 @@ func TestPaperRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.Paper != (Paper{}) {
+	if !reflect.DeepEqual(loaded.Paper, Paper{}) {
 		t.Fatalf("Paper = %+v, want zero", loaded.Paper)
 	}
 }

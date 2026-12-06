@@ -241,6 +241,8 @@ func (x *run) edition(issue, rebuild int, split Split) ([]byte, error) {
 	title := x.cfg.Paper.TitleOrDefault()
 	pages := Render(p, Meta{Title: title, Issue: issue, Model: j.Model, Spent: x.r.Spent, Budget: x.r.Budget, Over: x.r.Over,
 		Summarised: x.r.Summarised, Failed: x.r.Failed, Cut: cut(j), Pictures: len(pics), PictureCandidates: candidates})
+	// Extra chapters from local files (paper.extra_chapters), before the colophon.
+	pages = withExtras(pages, extraChapters(x.cfg.Paper.ExtraChapters, x.d.Now(), x.logf))
 	png, err := cover.Render(cover.Content{Title: title, Issue: issue, Date: x.day, Topics: topics, Lead: p.Front.CoverLine})
 	if err != nil {
 		return nil, fmt.Errorf("paper: cover: %w", err)

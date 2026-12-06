@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -30,6 +31,36 @@ type Paper struct {
 	// Title names the paper and its file; empty means DefaultPaperTitle.
 	Title   string       `yaml:"title,omitempty"`
 	Dropbox PaperDropbox `yaml:"dropbox,omitempty"`
+	// ExtraChapters are ready-made XHTML pages from other local tools
+	// (for example a portfolio report), added before the colophon.
+	ExtraChapters []ExtraChapter `yaml:"extra_chapters,omitempty"`
+}
+
+// DefaultExtraChapterMaxAgeDays is how old an extra chapter's file may be,
+// when max_age_days is unset, before the paper leaves it out.
+const DefaultExtraChapterMaxAgeDays = 3
+
+// ExtraChapter is one local XHTML file printed as its own chapter. The
+// paper skips it, with a log line, when the file is missing, unreadable,
+// not well-formed or older than MaxAgeDays.
+type ExtraChapter struct {
+	// Title is the chapter's entry in the table of contents.
+	Title string `yaml:"title"`
+	// File is the path of an XHTML document (or a body fragment); a
+	// leading ~/ is the home directory.
+	File string `yaml:"file"`
+	// MaxAgeDays is the oldest file, by modification time, still printed;
+	// 0 means DefaultExtraChapterMaxAgeDays.
+	MaxAgeDays int `yaml:"max_age_days,omitempty"`
+}
+
+// MaxAge is how old the chapter's file may be.
+func (e ExtraChapter) MaxAge() time.Duration {
+	days := e.MaxAgeDays
+	if days <= 0 {
+		days = DefaultExtraChapterMaxAgeDays
+	}
+	return time.Duration(days) * 24 * time.Hour
 }
 
 // PaperDropbox is where the paper is delivered. No secret lives here: the
@@ -107,6 +138,18 @@ func (p Paper) Validate() error {
 	}
 	if p.Dropbox.ArchiveDays < 0 {
 		return errors.New("config: paper.dropbox.archive_days must not be negative")
+	}
+	for i, e := range p.ExtraChapters {
+		switch {
+		case strings.TrimSpace(e.Title) == "":
+			return fmt.Errorf("config: paper.extra_chapters[%d] needs a title", i)
+		case strings.ContainsFunc(e.Title, func(r rune) bool { return unicode.IsControl(r) || IsInvisible(r) }):
+			return fmt.Errorf("config: paper.extra_chapters[%d].title must not contain control or invisible characters", i)
+		case strings.TrimSpace(e.File) == "":
+			return fmt.Errorf("config: paper.extra_chapters[%d] needs a file", i)
+		case e.MaxAgeDays < 0:
+			return fmt.Errorf("config: paper.extra_chapters[%d].max_age_days must not be negative", i)
+		}
 	}
 	return nil
 }

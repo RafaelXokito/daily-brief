@@ -22,9 +22,11 @@ import (
 var css []byte
 
 // Chapter is one spine document. Body is the XHTML inside <body>, which
-// Build trusts as is; File is a plain name such as "ch1.xhtml".
+// Build trusts as is; File is a plain name such as "ch1.xhtml". Head,
+// usually "", is extra XHTML for <head> (an extra chapter's own <style>),
+// also trusted as is.
 type Chapter struct {
-	File, TOCTitle, Body string
+	File, TOCTitle, Body, Head string
 }
 
 // Image is a JPEG picture stored as img/<Name>, which chapters reference
@@ -75,7 +77,7 @@ func Build(b Book) ([]byte, error) {
 		{"EPUB/toc.ncx", ncx(b)},
 		{"EPUB/paper.css", css},
 		{"EPUB/cover.png", b.Cover},
-		{"EPUB/cover.xhtml", xhtml(b.Language, "Cover", `<div class="coverpage"><img src="cover.png" alt="Cover"/></div>`, "cover")},
+		{"EPUB/cover.xhtml", xhtml(b.Language, "Cover", `<div class="coverpage"><img src="cover.png" alt="Cover"/></div>`, "cover", "")},
 	}
 	for _, f := range fontFiles {
 		data, err := fs.ReadFile(fonts.Files, f.Name())
@@ -85,7 +87,7 @@ func Build(b Book) ([]byte, error) {
 		entries = append(entries, entry{"EPUB/fonts/" + f.Name(), data})
 	}
 	for _, c := range b.Chapters {
-		entries = append(entries, entry{"EPUB/" + c.File, xhtml(b.Language, c.TOCTitle, c.Body, "")})
+		entries = append(entries, entry{"EPUB/" + c.File, xhtml(b.Language, c.TOCTitle, c.Body, "", c.Head)})
 	}
 	for _, img := range b.Images {
 		entries = append(entries, entry{"EPUB/img/" + img.Name, img.Data})
@@ -187,12 +189,12 @@ func esc(s string) string {
 	}, s))
 }
 
-func xhtml(lang, title, body, class string) []byte {
+func xhtml(lang, title, body, class, head string) []byte {
 	var sb strings.Builder
 	sb.WriteString(`<?xml version="1.0" encoding="utf-8"?>` + "\n<!DOCTYPE html>\n")
 	sb.WriteString(`<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="` +
 		esc(lang) + `" xml:lang="` + esc(lang) + `">`)
-	sb.WriteString(`<head><meta charset="utf-8"/><title>` + esc(title) + `</title><link rel="stylesheet" type="text/css" href="paper.css"/></head>`)
+	sb.WriteString(`<head><meta charset="utf-8"/><title>` + esc(title) + `</title><link rel="stylesheet" type="text/css" href="paper.css"/>` + head + `</head>`)
 	if class != "" {
 		sb.WriteString(`<body class="` + esc(class) + `">`)
 	} else {
@@ -222,7 +224,13 @@ func opf(b Book, fontFiles []fs.DirEntry) []byte {
 	}
 	s.WriteString(`<itemref idref="cover" linear="yes"/>`)
 	for i, c := range b.Chapters {
-		fmt.Fprintf(&m, `<item id="c%d" href="%s" media-type="application/xhtml+xml"/>`, i, esc(c.File))
+		// EPUB 3 wants properties="svg" on a document with inline SVG
+		// (an extra chapter's charts).
+		props := ""
+		if strings.Contains(c.Body, "<svg") {
+			props = ` properties="svg"`
+		}
+		fmt.Fprintf(&m, `<item id="c%d" href="%s" media-type="application/xhtml+xml"%s/>`, i, esc(c.File), props)
 		fmt.Fprintf(&s, `<itemref idref="c%d"/>`, i)
 	}
 	return fmt.Appendf(nil, `<?xml version="1.0" encoding="utf-8"?>
@@ -250,7 +258,7 @@ func nav(b Book) []byte {
 		sb.WriteString(`<li><a href="` + esc(c.File) + `">` + esc(c.TOCTitle) + `</a></li>`)
 	}
 	sb.WriteString("</ol></nav>")
-	return xhtml(b.Language, "Contents", sb.String(), "")
+	return xhtml(b.Language, "Contents", sb.String(), "", "")
 }
 
 func ncx(b Book) []byte {

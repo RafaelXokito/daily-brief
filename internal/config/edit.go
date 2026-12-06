@@ -60,6 +60,7 @@ var Hints = map[string]string{
 	"paper.token_budget":     "tokens one Kobo paper aims to spend; must be positive for `daily-brief paper`",
 	"paper.title":            "the paper's name and file name, default The Daily Brief; no / or \\",
 	"paper.dropbox":          "where the paper is delivered: app_key and folder (default /Apps/Rakuten Kobo); edit them in the file",
+	"paper.extra_chapters":   "local XHTML pages printed before the colophon (title, file, max_age_days default 3); edit them in the file",
 }
 
 // LoadStamped reads the config at path as Load does, without creating it
